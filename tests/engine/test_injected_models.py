@@ -172,3 +172,12 @@ def test_an_unknown_argument_is_not_guessed_when_another_class_fits(tmp_path):
     unk = eps["command:unk"]
     assert _facts(unk) == {("Job", "write")}
     assert "assumed param default sink=sinks.DEFAULT_SINK" in unk.e3_db_tables.note, unk.e3_db_tables.note
+
+
+def test_positional_config_object_uses_ordered_fields(tmp_path):
+    engine = ENGINE.replace("QueueSpec(label='fresh', model=FreshQueue)", "QueueSpec('fresh', FreshQueue)")
+    eps, _ = _eps(tmp_path, {
+        "app/engine.py": engine,
+        "app/management/commands/push_fresh.py":
+            "from app.engine import BasePushCommand, SPEC_FRESH\nclass Command(BasePushCommand):\n    spec = SPEC_FRESH\n"})
+    assert _facts(eps["command:push_fresh"]) == {("FreshQueue", "read"), ("FreshQueue", "write")}

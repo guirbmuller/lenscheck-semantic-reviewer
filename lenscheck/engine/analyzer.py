@@ -2191,7 +2191,7 @@ def _name_of(expr):
 
 
 def _ctor_binding(index, call, arg_model=None):
-    """`Cls(...)` on a repo class → (Cls, {field: model}) for the args that are repo models: by kwarg name
+    """`Cls(...)` on a repo class → (Cls, {field: model}) for the args that are repo models: by field order or keyword
     when the class has no `__init__` (a dataclass), else through `__init__`'s `self.<field> = <param>`.
     `arg_model(expr)` resolves a caller-local variable to a model. None when Cls isn't a repo class."""
     cls = _ctor_name(call)
@@ -2206,7 +2206,15 @@ def _ctor_binding(index, call, arg_model=None):
     init, _ = _find_method(index, cls, "__init__")
     fields = {}
     if init is None:
-        # shortcut: positional args to a dataclass need its field order — only kwargs bind
+        node, _ = index.find_class(cls)
+        names = (st.target.id for st in node.body if isinstance(st, ast.AnnAssign)
+                 and isinstance(st.target, ast.Name))
+        for name, arg in zip(names, call.args):
+            if isinstance(arg, ast.Starred):
+                break
+            m = model_of(arg)
+            if m:
+                fields[name] = m
         for kw in call.keywords:
             m = model_of(kw.value) if kw.arg else None
             if m:
