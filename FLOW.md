@@ -61,6 +61,10 @@ lenscheck flow ./svc /push --crossrepo ../other --follow svcB:command:read_items
 | `celery` | the entry dispatches a task another repo defines | that repo's task |
 | `table` | the entry writes a table another repo reads | the best-ranked reader of that table |
 
+Use `--max-readers N` to skip tables read by more than N endpoints in the other repo (default 40).
+For example, `--max-readers 5` includes tables with five readers and skips those with six.
+Naming a reader with `--follow` overrides this limit.
+
 Table hops rank readers by whether they **use a column only this repo is seen writing** (the
 distinctive column, e.g. `job_id`), then by how many written columns they share; a reader that
 **filters a column to a different literal** than this flow writes is contradicted and ranked last.
