@@ -1,0 +1,38 @@
+name: Verify client detection
+on:
+  push:
+    branches: [checks/clients]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: "1a2af094477807e3d4617acc8ec91ce64f953ad8"
+          persist-credentials: false
+      - name: Install test dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/venv/bin/pip" install --require-hashes -r .github/requirements.txt
+          git fetch --no-tags --depth=2 https://github.com/guirbmuller/lenscheck-semantic-reviewer.git 57a1fc349ef67b53cc30ce924aec42bc71753023 55e7388f64ab2b8c51e5e04201abb3baf4ea001c 36a69e2c0615e57fed6c7c39397c093fd2553f67
+      - name: Run each change against the current main branch
+        shell: bash
+        run: |
+          fail=0
+          for sha in 57a1fc349ef67b53cc30ce924aec42bc71753023 55e7388f64ab2b8c51e5e04201abb3baf4ea001c 36a69e2c0615e57fed6c7c39397c093fd2553f67; do
+            echo "::group::$sha"
+            git diff "$sha^" "$sha" | git apply -
+            git restore --worktree -- lenscheck/engine/analyzer.py
+            if python -m pytest -o addopts= -q tests/engine/test_http_clients.py 2>&1 | tee "$RUNNER_TEMP/$sha.log"; then fail=1; fi
+            grep -F "1 failed" "$RUNNER_TEMP/$sha.log" || fail=1
+            git diff "$sha^" "$sha" -- lenscheck/engine/analyzer.py | git apply -
+            ruff check . || fail=1
+            python -m pytest -o addopts= -q || fail=1
+            git restore --worktree -- .
+            echo "::endgroup::"
+          done
+          exit "$fail"
